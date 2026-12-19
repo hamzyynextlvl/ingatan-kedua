@@ -1,0 +1,57 @@
+# ==== RAHASIA: JANGAN PERNAH DI-COMMIT ====
+# Kunci tanda tangan aplikasi (stempel resmi APK)
+*.jks
+*.keystore
+*.p12
+*.pem
+key.properties
+**/android/key.properties
+# Konfigurasi layanan Google yang berisi ID proyek/kunci
+google-services.json
+GoogleService-Info.plist
+# File lingkungan
+.env
+.env.*
+
+# ==== Flutter / Dart ====
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+*.iml
+.metadata
+
+# ==== Android ====
+**/android/.gradle/
+**/android/captures/
+**/android/local.properties
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+**/android/**/GeneratedPluginRegistrant.java
+**/android/gradlew
+**/android/gradlew.bat
+**/android/gradle/wrapper/gradle-wrapper.jar
+
+# ==== iOS ====
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Runner/GeneratedPluginRegistrant.*
+**/ios/**/xcuserdata/
+
+# ==== Editor & sistem ====
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+*.swp
