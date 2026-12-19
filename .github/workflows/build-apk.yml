@@ -19,9 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: zulu
           java-version: '17'
@@ -33,13 +33,16 @@ jobs:
 
       - name: Siapkan folder Android
         run: |
-          flutter create . --org com.ingatankedua --project-name ingatan_kedua --platforms android
+          # iOS ikut dibuat supaya alat ikon (yang juga membuat ikon iOS) tidak gagal.
+          flutter create . --org com.ingatankedua --project-name ingatan_kedua --platforms android,ios
           python3 tool/setup_android.py
 
       - name: Ambil paket
         run: flutter pub get
 
       - name: Pasang ikon aplikasi
+        # Kalau gagal, APK tetap dibuat (dengan ikon bawaan Flutter).
+        continue-on-error: true
         run: dart run flutter_launcher_icons
 
       - name: Cek kode
