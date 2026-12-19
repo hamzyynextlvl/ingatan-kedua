@@ -107,8 +107,19 @@ def patch_gradle():
         sys.exit('build.gradle tidak ditemukan')
 
 
+def patch_gradle_properties():
+    """Beberapa plugin memakai target JVM berbeda dari aplikasi; jangan gagalkan build karenanya."""
+    p = 'android/gradle.properties'
+    src = open(p).read() if glob.glob(p) else ''
+    if 'kotlin.jvm.target.validation.mode' not in src:
+        src = src.rstrip('\n') + '\nkotlin.jvm.target.validation.mode=IGNORE\n'
+        open(p, 'w').write(src)
+    print('gradle.properties diperbarui')
+
+
 if __name__ == '__main__':
     patch_main_activity()
     patch_manifest()
     patch_gradle()
+    patch_gradle_properties()
     print('Selesai.')
