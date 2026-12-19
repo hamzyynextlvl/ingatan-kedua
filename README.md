@@ -19,6 +19,16 @@ Google Drive milik pengguna sendiri.
 
 ---
 
+## 0. Cara tercepat: unduh APK dari GitHub (tanpa laptop)
+
+Setiap perubahan di branch `main` otomatis di-build oleh GitHub Actions
+(`.github/workflows/build-apk.yml`). APK-nya muncul di halaman **Releases** →
+**"Ingatan Kedua · versi terbaru"** → `ingatan-kedua.apk`. Buka dari HP Android,
+unduh, lalu pasang.
+
+Langkah manual di bawah hanya perlu kalau ingin build sendiri di laptop.
+`tool/setup_android.py` bisa dipakai untuk menerapkan langkah 2a–2c secara otomatis.
+
 ## 1. Siapkan proyek
 
 ```bash

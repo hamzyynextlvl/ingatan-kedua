@@ -1,0 +1,114 @@
+"""Terapkan pengaturan Android Ingatan Kedua setelah `flutter create .`.
+
+Dipakai otomatis oleh GitHub Actions, dan bisa juga dijalankan manual:
+    python3 tool/setup_android.py
+
+Yang diubah (sama seperti langkah manual di README):
+- MainActivity: FlutterFragmentActivity + saluran "blokir screenshot"
+- AndroidManifest: izin sidik jari, notifikasi, internet + receiver notifikasi terjadwal
+- build.gradle(.kts): minSdk 23, core library desugaring
+"""
+import glob
+import re
+import sys
+
+MAIN_ACTIVITY = '''package {package}
+
+import android.view.WindowManager
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterFragmentActivity() {{
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ingatan_kedua/screen")
+            .setMethodCallHandler {{ call, result ->
+                if (call.method == "setSecure") {{
+                    val secure = call.arguments as? Boolean ?: true
+                    runOnUiThread {{
+                        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }}
+                    result.success(null)
+                }} else {{
+                    result.notImplemented()
+                }}
+            }}
+    }}
+}}
+'''
+
+PERMISSIONS = '''    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+'''
+
+RECEIVERS = '''        <receiver android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+'''
+
+
+def patch_main_activity():
+    paths = glob.glob('android/app/src/main/kotlin/**/MainActivity.kt', recursive=True)
+    if not paths:
+        sys.exit('MainActivity.kt tidak ditemukan. Sudah menjalankan `flutter create .`?')
+    for p in paths:
+        src = open(p).read()
+        pkg = re.search(r'^package\s+([\w.]+)', src, re.M).group(1)
+        open(p, 'w').write(MAIN_ACTIVITY.format(package=pkg))
+        print('MainActivity diperbarui:', p)
+
+
+def patch_manifest():
+    p = 'android/app/src/main/AndroidManifest.xml'
+    src = open(p).read()
+    if 'USE_BIOMETRIC' not in src:
+        src = src.replace('    <application', PERMISSIONS + '    <application', 1)
+    src = re.sub(r'android:label="[^"]*"', 'android:label="Ingatan Kedua"', src, count=1)
+    if 'ScheduledNotificationReceiver' not in src:
+        src = src.replace('    </application>', RECEIVERS + '    </application>', 1)
+    open(p, 'w').write(src)
+    print('AndroidManifest diperbarui')
+
+
+def patch_gradle():
+    kts = 'android/app/build.gradle.kts'
+    groovy = 'android/app/build.gradle'
+    if glob.glob(kts):
+        src = open(kts).read()
+        src = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 23', src)
+        if 'isCoreLibraryDesugaringEnabled' not in src:
+            src = re.sub(r'compileOptions\s*\{', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', src, count=1)
+        if 'desugar_jdk_libs' not in src:
+            src += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+        open(kts, 'w').write(src)
+        print('build.gradle.kts diperbarui')
+    elif glob.glob(groovy):
+        src = open(groovy).read()
+        src = re.sub(r'minSdk(Version)?\s*=?\s*[^\n]+', 'minSdk = 23', src, count=1)
+        if 'coreLibraryDesugaringEnabled' not in src:
+            src = re.sub(r'compileOptions\s*\{', 'compileOptions {\n        coreLibraryDesugaringEnabled true', src, count=1)
+        if 'desugar_jdk_libs' not in src:
+            src += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+        open(groovy, 'w').write(src)
+        print('build.gradle diperbarui')
+    else:
+        sys.exit('build.gradle tidak ditemukan')
+
+
+if __name__ == '__main__':
+    patch_main_activity()
+    patch_manifest()
+    patch_gradle()
+    print('Selesai.')
