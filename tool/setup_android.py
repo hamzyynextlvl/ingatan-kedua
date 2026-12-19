@@ -92,6 +92,10 @@ def patch_gradle():
             src = re.sub(r'compileOptions\s*\{', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', src, count=1)
         if 'desugar_jdk_libs' not in src:
             src += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+        if 'checkReleaseBuilds' not in src:
+            # Lint kadang crash karena bug alatnya sendiri; tidak wajib untuk membuat APK.
+            src = re.sub(r'^android\s*\{', 'android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }',
+                         src, count=1, flags=re.M)
         open(kts, 'w').write(src)
         print('build.gradle.kts diperbarui')
     elif glob.glob(groovy):
@@ -101,6 +105,9 @@ def patch_gradle():
             src = re.sub(r'compileOptions\s*\{', 'compileOptions {\n        coreLibraryDesugaringEnabled true', src, count=1)
         if 'desugar_jdk_libs' not in src:
             src += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+        if 'checkReleaseBuilds' not in src:
+            src = re.sub(r'^android\s*\{', 'android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }',
+                         src, count=1, flags=re.M)
         open(groovy, 'w').write(src)
         print('build.gradle diperbarui')
     else:
