@@ -55,9 +55,40 @@ class BackupService {
       throw BackupException(_friendlySignInError(e));
     }
     if (account == null) throw BackupException('Login Google dibatalkan');
-    final client = await _signIn.authenticatedClient();
+    final dynamic client;
+    try {
+      client = await _signIn.authenticatedClient();
+    } on PlatformException catch (e) {
+      throw BackupException(_friendlySignInError(e));
+    } catch (e) {
+      throw BackupException('Tidak bisa terhubung ke Google Drive (${_short(e)})');
+    }
     if (client == null) throw BackupException('Tidak bisa terhubung ke Google Drive');
     return drive.DriveApi(client);
+  }
+
+  /// Jalankan panggilan ke Drive dan ubah error-nya jadi pesan yang jelas.
+  Future<T> _drive<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on drive.DetailedApiRequestError catch (e) {
+      final s = e.status;
+      if (s == 401) throw BackupException('Sesi Google habis. Coba lagi ya.');
+      if (s == 403) {
+        throw BackupException(
+            'Google Drive menolak akses ($s). Pastikan izin Drive dicentang saat login.');
+      }
+      throw BackupException('Google Drive sedang bermasalah ($s). Coba lagi nanti.');
+    } on BackupException {
+      rethrow;
+    } catch (e) {
+      throw BackupException('Gagal menghubungi Google Drive (${_short(e)})');
+    }
+  }
+
+  static String _short(Object e) {
+    final t = e.toString().replaceAll('\n', ' ');
+    return t.length > 90 ? '${t.substring(0, 90)}…' : t;
   }
 
   /// Ubah kode error Google Sign-In jadi pesan yang bisa dipahami pengguna.
@@ -73,7 +104,7 @@ class BackupService {
       // DEVELOPER_ERROR: aplikasi belum didaftarkan di Google Cloud (SHA-1/paket).
       return 'Cadangan Google Drive belum tersedia di versi uji coba ini. Catatanmu tetap aman di HP.';
     }
-    return 'Login Google gagal. Coba lagi nanti.';
+    return 'Login Google gagal (${e.code}). Coba lagi nanti.';
   }
 
   Future<SecretKey> _derive(String password, List<int> salt) =>
@@ -133,17 +164,19 @@ class BackupService {
     final api = await _api(interactive: interactive);
     final media = drive.Media(Stream.value(payload), payload.length,
         contentType: 'application/json');
-    final existing = await _findFile(api);
-    if (existing?.id == null) {
-      await api.files.create(
-        drive.File()
-          ..name = _fileName
-          ..parents = ['appDataFolder'],
-        uploadMedia: media,
-      );
-    } else {
-      await api.files.update(drive.File(), existing!.id!, uploadMedia: media);
-    }
+    await _drive(() async {
+      final existing = await _findFile(api);
+      if (existing?.id == null) {
+        await api.files.create(
+          drive.File()
+            ..name = _fileName
+            ..parents = ['appDataFolder'],
+          uploadMedia: media,
+        );
+      } else {
+        await api.files.update(drive.File(), existing!.id!, uploadMedia: media);
+      }
+    });
     await AppSettings.instance.setLastBackupAt(DateTime.now());
     return notes.length;
   }
@@ -152,15 +185,17 @@ class BackupService {
   /// atau cadangan tidak ada. Mengembalikan jumlah catatan yang dipulihkan.
   Future<int> restore(String password) async {
     final api = await _api(interactive: true);
-    final file = await _findFile(api);
+    final file = await _drive(() => _findFile(api));
     if (file?.id == null) throw BackupException('Belum ada cadangan di akun Google ini');
 
-    final media = await api.files.get(file!.id!,
-        downloadOptions: drive.DownloadOptions.fullMedia) as drive.Media;
     final builder = BytesBuilder();
-    await for (final chunk in media.stream) {
-      builder.add(chunk);
-    }
+    await _drive(() async {
+      final media = await api.files.get(file!.id!,
+          downloadOptions: drive.DownloadOptions.fullMedia) as drive.Media;
+      await for (final chunk in media.stream) {
+        builder.add(chunk);
+      }
+    });
     final outer = jsonDecode(utf8.decode(builder.takeBytes())) as Map<String, dynamic>;
     final salt = base64Decode(outer['salt'] as String);
     final key = await _derive(password, salt);

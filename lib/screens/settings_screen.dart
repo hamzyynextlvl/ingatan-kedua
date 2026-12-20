@@ -67,7 +67,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _toast(e.message);
     } catch (e) {
       debugPrint('Pengaturan gagal: $e');
-      _toast('Ada kendala, coba lagi nanti.');
+      final t = e.toString().replaceAll('\n', ' ');
+      _toast('Ada kendala, coba lagi nanti. (${t.length > 80 ? t.substring(0, 80) : t})');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
