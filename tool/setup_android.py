@@ -116,10 +116,10 @@ def patch_gradle():
 
 SIGNING_LOAD_KTS = '''
 // Kunci tanda tangan tetap (dari android/key.properties, tidak pernah di-commit)
-val keystoreProperties = java.util.Properties()
+val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 '''
 
@@ -149,6 +149,8 @@ def patch_signing():
                      src, count=1, flags=re.M)
         src = src.replace('signingConfig = signingConfigs.getByName("debug")',
                           'signingConfig = signingConfigs.getByName("release")')
+        # Di skrip Gradle Kotlin, "java." bentrok dengan ekstensi Java; pakai import di baris paling atas.
+        src = 'import java.io.FileInputStream\nimport java.util.Properties\n\n' + src
         open(kts, 'w').write(src)
     print('Tanda tangan rilis memakai kunci tetap')
 
