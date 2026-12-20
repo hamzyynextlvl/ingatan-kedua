@@ -66,7 +66,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } on BackupException catch (e) {
       _toast(e.message);
     } catch (e) {
-      _toast('Gagal: $e');
+      debugPrint('Pengaturan gagal: $e');
+      _toast('Ada kendala, coba lagi nanti.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/services.dart';
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -46,12 +47,33 @@ class BackupService {
       (_signIn.currentUser ?? await _signIn.signInSilently())?.email;
 
   Future<drive.DriveApi> _api({required bool interactive}) async {
-    var account = await _signIn.signInSilently();
-    if (account == null && interactive) account = await _signIn.signIn();
+    GoogleSignInAccount? account;
+    try {
+      account = await _signIn.signInSilently();
+      if (account == null && interactive) account = await _signIn.signIn();
+    } on PlatformException catch (e) {
+      throw BackupException(_friendlySignInError(e));
+    }
     if (account == null) throw BackupException('Login Google dibatalkan');
     final client = await _signIn.authenticatedClient();
     if (client == null) throw BackupException('Tidak bisa terhubung ke Google Drive');
     return drive.DriveApi(client);
+  }
+
+  /// Ubah kode error Google Sign-In jadi pesan yang bisa dipahami pengguna.
+  String _friendlySignInError(PlatformException e) {
+    final text = '${e.code} ${e.message ?? ''}';
+    if (text.contains('network') || text.contains(': 7:')) {
+      return 'Tidak ada koneksi internet. Coba lagi nanti.';
+    }
+    if (text.contains('12501') || text.contains('canceled')) {
+      return 'Login Google dibatalkan';
+    }
+    if (text.contains(': 10:') || text.contains('10:')) {
+      // DEVELOPER_ERROR: aplikasi belum didaftarkan di Google Cloud (SHA-1/paket).
+      return 'Cadangan Google Drive belum tersedia di versi uji coba ini. Catatanmu tetap aman di HP.';
+    }
+    return 'Login Google gagal. Coba lagi nanti.';
   }
 
   Future<SecretKey> _derive(String password, List<int> salt) =>

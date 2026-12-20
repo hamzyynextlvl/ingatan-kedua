@@ -35,7 +35,23 @@ jobs:
         run: |
           # iOS ikut dibuat supaya alat ikon (yang juga membuat ikon iOS) tidak gagal.
           flutter create . --org com.ingatankedua --project-name ingatan_kedua --platforms android,ios
-          python3 tool/setup_android.py
+
+      - name: Pasang kunci tanda tangan tetap (kalau ada di Secrets)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/upload.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=ingatan\nstoreFile=upload.jks\n' \
+              "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
+            echo "Memakai kunci tetap"
+          else
+            echo "::warning::Secrets KEYSTORE_BASE64/KEYSTORE_PASSWORD belum diisi; APK memakai kunci sementara"
+          fi
+
+      - name: Terapkan pengaturan Android
+        run: python3 tool/setup_android.py
 
       - name: Ambil paket
         run: flutter pub get

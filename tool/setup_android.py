@@ -114,6 +114,45 @@ def patch_gradle():
         sys.exit('build.gradle tidak ditemukan')
 
 
+SIGNING_LOAD_KTS = '''
+// Kunci tanda tangan tetap (dari android/key.properties, tidak pernah di-commit)
+val keystoreProperties = java.util.Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+}
+'''
+
+SIGNING_CONFIG_KTS = '''    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties["keyAlias"] as String
+            keyPassword = keystoreProperties["keyPassword"] as String
+            storeFile = file(keystoreProperties["storeFile"] as String)
+            storePassword = keystoreProperties["storePassword"] as String
+        }
+    }
+'''
+
+
+def patch_signing():
+    """Pakai kunci tetap kalau android/key.properties ada; kalau tidak, biarkan kunci debug."""
+    if not glob.glob('android/key.properties'):
+        print('key.properties tidak ada: APK memakai kunci sementara (debug)')
+        return
+    kts = 'android/app/build.gradle.kts'
+    if not glob.glob(kts):
+        print('Tanda tangan tetap otomatis hanya untuk build.gradle.kts; atur manual untuk Groovy')
+        return
+    src = open(kts).read()
+    if 'keystoreProperties' not in src:
+        src = re.sub(r'^android\s*\{', SIGNING_LOAD_KTS.lstrip('\n') + '\nandroid {\n' + SIGNING_CONFIG_KTS.rstrip('\n'),
+                     src, count=1, flags=re.M)
+        src = src.replace('signingConfig = signingConfigs.getByName("debug")',
+                          'signingConfig = signingConfigs.getByName("release")')
+        open(kts, 'w').write(src)
+    print('Tanda tangan rilis memakai kunci tetap')
+
+
 def patch_gradle_properties():
     """Beberapa plugin memakai target JVM berbeda dari aplikasi; jangan gagalkan build karenanya."""
     p = 'android/gradle.properties'
@@ -129,4 +168,5 @@ if __name__ == '__main__':
     patch_manifest()
     patch_gradle()
     patch_gradle_properties()
+    patch_signing()
     print('Selesai.')

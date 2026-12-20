@@ -97,7 +97,8 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
       _toast('${e.message}. Data sudah direset; kamu bisa memulihkan lagi dari Pengaturan.');
       if (mounted) Navigator.of(context).pop(ForgotResult.resetDone);
     } catch (e) {
-      _toast('Gagal: $e');
+      debugPrint('Reset gagal: $e');
+      _toast('Ada kendala, coba lagi nanti.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
