@@ -43,6 +43,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _photo = dest);
   }
 
+  /// Hapus foto langsung (tanpa perlu menekan Simpan), lalu avatar memakai warna.
+  Future<void> _removePhoto({String message = 'Foto dihapus'}) async {
+    final old = _photo;
+    if (old == null) return;
+    setState(() => _photo = null);
+    if (old == s.avatarPath) await s.setAvatarPath(null);
+    try {
+      await FileImage(File(old)).evict();
+      await File(old).delete();
+    } catch (_) {}
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _photoOptions() async {
+    if (_photo == null) return _pickPhoto();
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF1A2238),
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ganti foto'),
+              onTap: () => Navigator.pop(ctx, 'pick'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded, color: Glass.coralTint),
+              title: const Text('Hapus foto', style: TextStyle(color: Glass.coralTint)),
+              onTap: () => Navigator.pop(ctx, 'remove'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (choice == 'pick') await _pickPhoto();
+    if (choice == 'remove') await _removePhoto();
+  }
+
   Future<void> _save() async {
     final old = s.avatarPath;
     await s.setNickname(_name.text);
@@ -92,8 +135,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       color: Colors.white,
                       shape: const CircleBorder(side: BorderSide(color: Glass.bg, width: 2)),
                       child: IconButton(
-                        tooltip: 'Pilih foto profil',
-                        onPressed: _pickPhoto,
+                        tooltip: _photo == null ? 'Pilih foto profil' : 'Ganti atau hapus foto',
+                        onPressed: _photoOptions,
                         icon: const Icon(Icons.photo_camera_outlined, color: Glass.bg),
                       ),
                     ),
@@ -107,10 +150,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: _photo == null
                 ? Text('Pilih foto dari galeri, atau pakai warna di bawah',
                     style: TextStyle(fontSize: 13, color: Glass.white(0.78)))
-                : TextButton(
-                    onPressed: () => setState(() => _photo = null),
-                    style: TextButton.styleFrom(foregroundColor: Colors.white),
-                    child: const Text('Hapus foto, pakai warna'),
+                : PillButton(
+                    label: 'Hapus foto',
+                    icon: Icons.delete_outline_rounded,
+                    primary: false,
+                    danger: true,
+                    height: 44,
+                    onPressed: _removePhoto,
                   ),
           ),
           const SectionLabel('Warna avatar'),
@@ -124,7 +170,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   selected: _color == c.color.toARGB32(),
                   button: true,
                   child: InkWell(
-                    onTap: () => setState(() => _color = c.color.toARGB32()),
+                    onTap: () {
+                      setState(() => _color = c.color.toARGB32());
+                      // Memilih warna berarti ingin avatar warna: foto dilepas.
+                      if (_photo != null) _removePhoto(message: 'Foto dihapus, avatar memakai warna');
+                    },
                     customBorder: const CircleBorder(),
                     child: SizedBox(
                       width: 48,
